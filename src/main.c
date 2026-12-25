@@ -6,6 +6,7 @@
  * Everything is drawn with rectangles and synthesized sounds: no assets.
  */
 
+#include "arcade.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -923,7 +924,7 @@ handle(SDL_Event *e)
   case SDL_FINGERDOWN:
     if (nfingers < MAXFINGERS) {
       fingers[nfingers].id = e->tfinger.fingerId;
-      fingers[nfingers].side = e->tfinger.x < 0.5f ? -1 : 1;
+      fingers[nfingers].side = e->tfinger.x < arcade_option("ARCADE_SPLIT",50,35,65)/100.f ? -1 : 1;
       nfingers++;
     }
     recountFingers();
