@@ -6,7 +6,7 @@
  * Everything is drawn with rectangles and synthesized sounds: no assets.
  */
 
-#include "arcade.h"
+#include "arcade_sdl.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -773,18 +773,6 @@ drawDrop(drop_t *d)
 }
 
 static void
-drawArrow(float cx, float cy, float s, int dir, int held)
-{
-  int i;
-
-  SDL_SetRenderDrawColor(ren, 255, 255, 255, held ? 150 : 45);
-  for (i = 0; i < (int)s; i++) {
-    float h = s - i;   /* triangle pointing toward dir */
-    rect(cx + dir * (i - s / 2) - 0.5f, cy - h / 2, 1.5f, h);
-  }
-}
-
-static void
 render(void)
 {
   int r, c, i;
@@ -808,7 +796,10 @@ render(void)
   color(white, 255);
   if (state != S_TITLE) {
   snprintf(buf, sizeof buf, "%d", score);
-  text(buf, fieldL, hudY, hudScale);
+  float scoreScale = hudScale;
+  if (textWidth(buf, scoreScale) > W * 0.15f)
+    scoreScale *= W * 0.15f / textWidth(buf, scoreScale);
+  text(buf, W * 0.19f, hudY, scoreScale);
   snprintf(buf, sizeof buf, "NIVEAU %d", level + 1);
   textC(buf, hudY, hudScale);
   for (i = 0; i < lives && i < 9; i++) {
@@ -824,8 +815,8 @@ render(void)
     textC(buf, H * 0.40f, hudScale * 1.5f);
     if (fmodf(stateTime, 1.2f) < 0.8f)
       textC("TOUCHE POUR JOUER", H * 0.55f, hudScale * 1.5f);
-    textC("GAUCHE: MOITIE GAUCHE", H * 0.66f, hudScale);
-    textC("DROITE: MOITIE DROITE", H * 0.66f + hudScale * 12, hudScale);
+    textC("GAUCHE: ZONE GAUCHE", H * 0.66f, hudScale);
+    textC("DROITE: ZONE DROITE", H * 0.66f + hudScale * 12, hudScale);
     textC("LES DEUX: LANCER", H * 0.66f + hudScale * 24, hudScale);
   }
   else {
@@ -856,11 +847,10 @@ render(void)
       rect(parts[i].x, parts[i].y, W * 0.008f, W * 0.008f);
     }
 
-  /* bottom: the two touch zones */
-  SDL_SetRenderDrawColor(ren, 255, 255, 255, 25);
-  rect(W / 2.0f - 1, fieldB + H * 0.02f, 2, H - fieldB - H * 0.04f);
-  drawArrow(W * 0.25f, (fieldB + H) / 2, W * 0.09f, -1, leftHeld);
-  drawArrow(W * 0.75f, (fieldB + H) / 2, W * 0.09f, 1, rightHeld);
+  int divider=W*arcade_option("ARCADE_SPLIT",50,35,65)/100;
+  SDL_SetRenderDrawColor(ren, 255, 255, 255, 48);
+  rect(divider-1, fieldB + H * 0.02f, 2, H - fieldB - H * 0.04f);
+  arcade_draw_sides(ren,W,H,(fieldB+H)/2,leftHeld,rightHeld);
 
   color(white, 255);
   if (state == S_SERVE && showLevel) {
@@ -888,6 +878,7 @@ render(void)
     textC("TOUCHE POUR REPRENDRE", H * 0.50f, hudScale * 1.5f);
   }
 
+  arcade_draw_close(ren,W,H,0);
   SDL_RenderPresent(ren);
 }
 
@@ -922,6 +913,7 @@ handle(SDL_Event *e)
 
   switch (e->type) {
   case SDL_FINGERDOWN:
+    if (arcade_close_hit(W,H,e->tfinger.x*W,e->tfinger.y*H)) { arcade_request_exit(); return; }
     if (nfingers < MAXFINGERS) {
       fingers[nfingers].id = e->tfinger.fingerId;
       fingers[nfingers].side = e->tfinger.x < arcade_option("ARCADE_SPLIT",50,35,65)/100.f ? -1 : 1;
